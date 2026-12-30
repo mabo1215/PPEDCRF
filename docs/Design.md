@@ -841,3 +841,43 @@ enters the paper.
    R10's open half), then the regeneration queue for the twelve trees that
    gates R1/R5/R11, then A5, A6, A7b.
 4. Nothing from steps 2-3 enters `paper/` until its gate above is met.
+
+---
+
+# R18: widening the attacker panel for ACM TOPS (registered 2026-12-30, before any run)
+
+**Why.** The TIFS pre-review said the findings "remain dependent on specific
+attack models". The five-attacker panel contains no place-recognition model
+newer than MixVPR and none built on a self-supervised foundation model. R18
+adds three attackers and changes nothing else.
+
+| tag | attacker | trunk | input |
+|---|---|---|---|
+| `eigenplaces` | EigenPlaces, ResNet50, 2048-d, authors' release | CNN | 480 |
+| `dinov2salad` | DINOv2-SALAD, ViT-B/14, authors' release | self-supervised ViT | 322 |
+| `dinov2_vitb14` | DINOv2 ViT-B/14 class token | self-supervised ViT | 224 |
+
+Fixed: the 400-query, 2,000-gallery, eight-city manifest; frames at 192x320;
+delivered MSE 15.68; surrogates ResNet50, VGG16 and CosPlace; three seeds per
+arm (placement 1234/1235/1236, direction and solved map 1234/5678/9012).
+EigenPlaces shares a ResNet50 trunk with a surrogate; the two DINOv2 attackers
+share none.
+
+**Arms.** (P) the nine prescribed placements against uniform; (D) isotropic,
+white-box and three-surrogate direction, gallery-free objective; (S) the
+surrogate-solved map against uniform on an unseen noise field.
+
+**Analysis, fixed now.** Seeds averaged within a query; place-clustered
+bootstrap, 10,000 resamples; Wilcoxon signed-rank, Holm-corrected over the nine
+placements within an attacker (P) and over the three new attackers (D, S). A
+contrast "separates" when its corrected p is below 0.05 and its clustered
+interval excludes zero.
+
+**What would change the paper.** All three attackers are reported whatever they
+show. If direction fails to separate on any of them, "transfers to all" is
+withdrawn and the count stated. If a prescribed rule separates on a new
+attacker, the "one attacker in five" statement becomes the new count. No
+attacker, setting or seed is added or dropped after seeing results.
+
+**Gate.** Before reading any R18 row, the host must reproduce the published
+ResNet18 direction rows (isotropic and three-surrogate) on 20 queries.

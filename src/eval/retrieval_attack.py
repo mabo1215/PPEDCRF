@@ -53,6 +53,11 @@ def default_input_size_for_backbone(backbone: str) -> int:
     if b.startswith("patchnetvlad") or b.startswith("netvlad"):
         # Patch-NetVLAD configs use larger resolutions; 480 keeps memory moderate.
         return 480
+    if b == "eigenplaces":
+        return 480
+    if b == "dinov2salad":
+        # Must be a multiple of the 14-pixel patch; 322 is the released setting.
+        return 322
     return 224
 
 
@@ -381,6 +386,44 @@ class PatchNetVLADEmbedder(nn.Module):
         return global_vlad
 
 
+class HubVPREmbedder(nn.Module):
+    """Place-recognition models that their authors release through torch.hub.
+
+    The SALAD repository has a top-level package called ``models``, which is
+    also the name of this repository's own package, so ours is set aside while
+    the hub entry point is imported and restored afterwards.
+    """
+
+    SPECS = {
+        "eigenplaces": ("gmberton/eigenplaces", "get_trained_model",
+                        {"backbone": "ResNet50", "fc_output_dim": 2048}, 2048),
+        "dinov2salad": ("serizba/salad", "dinov2_salad", {}, 8448),
+    }
+
+    def __init__(self, name: str):
+        super().__init__()
+        repo, entry, kwargs, self.out_dim = self.SPECS[name]
+
+        def is_models(key: str) -> bool:
+            return key == "models" or key.startswith("models.")
+
+        saved = {k: sys.modules.pop(k) for k in list(sys.modules) if is_models(k)}
+        saved_path = list(sys.path)
+        sys.path[:] = [p for p in sys.path
+                       if not (Path(p or ".") / "models").is_dir()]
+        try:
+            self.model = torch.hub.load(repo, entry, trust_repo=True, **kwargs)
+        finally:
+            for k in [k for k in sys.modules if is_models(k)]:
+                del sys.modules[k]
+            sys.modules.update(saved)
+            sys.path[:] = saved_path
+        self.model.eval()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.model(x)
+
+
 def preprocess_for_embed(x: torch.Tensor, input_size: int = 224) -> torch.Tensor:
     """
     x: (B,3,H,W) float32, either [0,255] or [0,1]
@@ -467,6 +510,8 @@ def make_default_embedder(cfg: RetrievalConfig) -> nn.Module:
         return CosPlaceEmbedder()
     if b.startswith("mixvpr"):
         return MixVPREmbedder()
+    if b in HubVPREmbedder.SPECS:
+        return HubVPREmbedder(b)
     if b.startswith("patchnetvlad") or b.startswith("netvlad"):
         return PatchNetVLADEmbedder()
     if b.startswith("yolov11") or (b.startswith("yolo11") and "cls" not in b):
