@@ -1,0 +1,145 @@
+Cover Letter
+
+Dear Editor,
+
+We submit our manuscript entitled "Allocation or Direction? A
+Matched-Distortion Audit of Visual Location-Privacy Mechanisms" for
+consideration as a Regular Paper in IEEE Transactions on Information Forensics and Security.
+
+This resubmission of T-IFS-29083-2026 addresses the two items the editorial
+office raised when it returned the manuscript to draft:
+
+1. The response file. A point-by-point response to the reviews of the earlier
+   version of this work, quoting every comment verbatim, followed by the
+   complete review reports and a copy of the original paper as reviewed, is
+   uploaded with the manuscript files as a Supporting Document (PDF).
+
+2. The supplementary material. It has been shortened from eleven to six
+   double-column pages in 10-point type, and its tables and equations are now
+   numbered consecutively with the manuscript's (Table III onwards, Eq. (8)
+   onwards). Nothing was removed from the manuscript itself. The tables that
+   no longer fit -- among them the per-attacker placement tables, now folded
+   into one table covering all five attackers, and the utility tables of both
+   axes -- are in the extended evidence report deposited with the per-query
+   exports at IEEE DataPort; no claim in the abstract or conclusion depends on
+   it.
+
+Street-level imagery is routinely released after geographic metadata are
+stripped, yet the pixels themselves remain matchable against geo-tagged
+reference databases. Visual location-privacy mechanisms answer this by
+spending a bounded distortion budget, and the field designs them almost
+entirely by choosing how that budget is *allocated* across the image -- which
+regions to protect, and how strongly. Our manuscript asks whether that design
+choice is what actually buys privacy against a retrieval attacker.
+
+The contribution is an evaluation result and the protocol that produces it,
+not a new sanitizer. Our protocol holds *delivered* distortion fixed, solved
+per frame through the pixel clamp, and varies one design axis at a time. This
+matters because matching nominal noise scale rather than delivered distortion
+leaves a clipping confound in place, and because a mechanism can produce a
+plausible privacy-quality curve without performing any spatial selection at
+all. We demonstrate the latter concretely: the learned support map of the
+CRF-inspired mechanism we implement as a testbed is numerically constant.
+
+Our principal findings on a real place-labelled Mapillary Street-Level
+Sequences benchmark, read by five held-out attackers and by a gallery-free
+image-to-GPS model, are:
+
+- What an allocation rule buys depends on which attacker reads the frame. On
+  four of the five, none of nine energy-matched placement rules, three
+  published-segmentation-model placements or four perturbation operators beats
+  spreading the budget uniformly; every difference lies within +/-0.012 Top-1.
+  On the fifth, three rules beat uniform by 0.031 to 0.055 Top-1, among them
+  the rule our own margin analysis derives, whose inverse is correspondingly
+  worse. We state that null as a bounded non-detection rather than as an
+  absence: equivalence at our declared margin is certified in three of nine
+  non-degenerate cells and left undecided in the rest at the resolution 400
+  query clusters afford, and we print the number of clusters certifying it
+  would take.
+
+- Direction behaves differently. A perturbation steered away from the released
+  frame's own clean embedding under a surrogate ensemble -- requiring neither
+  white-box access nor the attacker's gallery -- transfers to all five
+  held-out attackers, moving Top-1 from 0.197 to 0.032 on the weak attacker
+  and from 0.780 to 0.732 on the strong one, with place-clustered intervals
+  excluding zero.
+
+- The asymmetry survives a change of attacker class that our explanation of it
+  does not. Against a model that emits a coordinate rather than ranking a
+  gallery, the same direction cuts city-level localisation from 0.713 to 0.546
+  while neither placement rule we tried moves it. Our mechanistic account is
+  stated for a correct-versus-hardest-negative ranking margin, and such a
+  model has no gallery and no rank to flip, so we report this as a fact about
+  the finding and a limit on the explanation rather than as a confirmation.
+
+- A decomposition identifies which part of the perturbation carries the
+  effect. Shuffling its signs while preserving per-pixel magnitudes removes
+  the effect entirely; flattening the magnitudes while preserving the signs
+  retains 49-99% of it.
+
+We have taken care to state these results at the strength the evidence
+supports, and we draw the Editor's attention to the qualifications the
+abstract itself carries. We claim no formal differential-privacy guarantee,
+and say so explicitly. Against the strong retriever, Top-5 and Top-10 fall far
+less than Top-1, so we describe the effect as ranking suppression rather than
+as location privacy. Attacker-side preprocessing recovers much of the effect
+unless the direction is optimised over those transforms. An attacker that
+trains an inverse -- the most damaging of the four, and the one we run against
+all four retrieval attackers rather than the two it was cheapest to run
+against -- takes back between half and all of what the direction buys, by an
+amount its architecture and not its accuracy decides. And at matched
+distortion the direction spends more detector and segmenter accuracy than
+isotropic noise, so that on our own admissibility analysis no budget we tested
+is both admissible and effective. We report these costs rather than confining
+them to a limitations paragraph, and the abstract says in its last sentence
+that the contribution is the protocol and the measurement rather than a
+deployable mechanism.
+
+On the utility side we also give the tolerance a reference scale rather than
+asserting one: the mIoU tolerance against which we judge admissibility is
+calibrated against the spread between six published segmenters scored on the
+same images, and we report both a generous and a strict tolerance so the Editor
+can see which verdicts depend on that choice.
+
+We also wish to be explicit about positioning. Mask-guided adversarial
+perturbation has been proposed for location privacy before, and we cite and
+discuss that work directly. Our novelty claim is not the perturbation but the
+matched-distortion comparison between allocation and direction, and we
+implement a mask-guided multi-model baseline under our own protocol: it never
+beats the unmasked direction and degrades monotonically as the mask tightens,
+across three mask sources.
+
+The work fits the scope of TIFS as an evaluation and measurement contribution
+to information forensics: it concerns the inference of private location
+information from released visual data, and its practical recommendation is
+that learned sanitization maps be reported against allocation-matched
+controls. We believe the negative result is the useful part, and that
+publishing it is preferable to leaving the field's central design assumption
+untested.
+
+The main text is within the thirteen-page limit for an initial regular-paper
+submission. Reaching it cost no result: the author biographies will be
+supplied at acceptance, the search-budget curve is in the supplement and the
+pipeline diagram in the extended evidence report, and the rest came from
+compression and from retiring references that belonged to an earlier framing
+of this work.
+
+This manuscript has not been published previously and is not under
+consideration elsewhere. Its earlier version, reviewed by ACM TOMM and declared
+on the submission form, is posted as arXiv:2604.17163; the present manuscript
+audits the mechanism that version proposed, and 92.6% of its body text is new
+against the reviewed version. A point-by-point response to those reviews, with
+the reviews verbatim and a copy of the original paper, is uploaded as a
+Supporting Document. All authors have approved the submission. The code is
+published as an executable capsule (https://codeocean.com/capsule/9035965/tree),
+and is uploaded here in full as the code archive; the benchmark manifests and
+the per-query exports behind every reported table are deposited at IEEE
+DataPort (doi 10.21227/jnr0-jm15). Both pointers are in the manuscript's
+first-page footnote; no credentials are required, and the table verification
+runs without a GPU.
+
+Thank you for your time and consideration.
+
+Sincerely,
+
+The Authors
