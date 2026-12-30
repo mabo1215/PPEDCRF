@@ -3,7 +3,8 @@
 Implements the analysis registered in docs/Design.md before the run: seeds are
 averaged within a query, intervals resample places, and Wilcoxon signed-rank
 p-values are Holm-corrected over the nine placements within an attacker and
-over the three new attackers for the direction and solved-map arms.
+over the three new attackers for the direction and solved-map arms. The solved
+map is scored on a noise field its optimiser never saw (the crossdraw rows).
 """
 from __future__ import annotations
 
@@ -85,8 +86,8 @@ def main() -> int:
                 for k in (1, 5, 10)] for c in ("isotropic", "transfer_3")}
         solved = read(args.root / f"alloc_{tag}.csv")
         report["solved_map"][tag] = contrast(
-            hits(solved, "condition", "opt_transfer"),
-            hits(solved, "condition", "uniform"), place_of)
+            hits(solved, "condition", "opt_transfer_crossdraw"),
+            hits(solved, "condition", "uniform_crossdraw"), place_of)
         rows: List[dict] = []
         for seed in (1234, 1235, 1236):
             rows += read(args.root / f"place_{tag}_s{seed}" / "per_query.csv")

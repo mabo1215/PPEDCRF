@@ -95,6 +95,10 @@ OPTIMISED_LABEL = {
 }
 
 
+R18 = [("EigenPlaces", "eigenplaces"), ("DINOv2-SALAD", "dinov2salad"),
+       ("DINOv2 ViT-B/14", "dinov2_vitb14")]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--exports", default=str(REPO / "src" / "exports"))
@@ -130,6 +134,23 @@ def main() -> int:
                                  args.n_boot)
             rows.append((f"{PLACEMENT_LABEL[name]} ({label})", d, lo, hi))
 
+    # R18: three newer attackers, one export file per seed.
+    r18 = ex / "r18_panel"
+    for label, tag in R18:
+        arms = {}
+        for path in sorted(r18.glob(f"place_{tag}_s*/per_query.csv")):
+            for name, val in per_query(str(path), "placement", "").items():
+                for q, v in val.items():
+                    arms.setdefault(name, {}).setdefault(q, []).append(v)
+        arms = {n: {q: float(np.mean(v)) for q, v in qs.items()}
+                for n, qs in arms.items()}
+        for name in ["learned", "anti_oracle_grad", "oracle_grad", "saliency",
+                     "center", "random_fixed", "edge"]:
+            if name in arms:
+                d, lo, hi = contrast(arms[name], arms["uniform"], places,
+                                     zlib.crc32(name.encode()) % 9999, args.n_boot)
+                rows.append((f"{PLACEMENT_LABEL[name]} ({label})", d, lo, hi))
+
     # The solved maps go on the same panel as the prescribed ones, because the
     # whole point of the comparison is that they are the same axis given a
     # different amount of search. Absent trees are skipped so the figure can be
@@ -159,8 +180,11 @@ def main() -> int:
             ("Patch-NetVLAD", "r13_pnv_exp", "opt_transfer"),
             ("ViT-B/16", "r13_vit_exp", "opt_transfer"),
             ("CLIP ViT-L/14", "r10_clip_alloc", "opt_transfer"),
-            ("CLIP ViT-L/14", "r10_clip_alloc", "opt_whitebox")]:
-        if stem.startswith("r10_"):
+            ("CLIP ViT-L/14", "r10_clip_alloc", "opt_whitebox"),
+            *[(label, f"r18:alloc_{tag}", "opt_transfer") for label, tag in R18]]:
+        if stem.startswith("r18:"):
+            paths = sorted(r18.glob(f"{stem[4:]}.csv"))
+        elif stem.startswith("r10_"):
             paths = sorted((ex / "r10_clip").glob(f"{stem}.csv"))
         else:
             paths = sorted(alloc_dir.glob(f"{stem}*.csv"))
@@ -189,7 +213,8 @@ def main() -> int:
             ("ViT-B/16, 3 (no shared trunk)", ex / "tifs6_vit" / "vit_plain.csv",
              "transfer_3"),
             ("CLIP ViT-L/14, 3", ex / "r10_clip" / "r10_clip_dir.csv",
-             "transfer_3")]:
+             "transfer_3"),
+            *[(label, r18 / f"dir_{tag}.csv", "transfer_3") for label, tag in R18]]:
         if not Path(path).is_file():
             print(f"[skip ] {label}: {path} absent")
             continue
@@ -201,13 +226,12 @@ def main() -> int:
                              len(label), args.n_boot)
         direction.append((label, d, lo, hi))
 
-    # One column of an IEEE two-column page. Each placement rule carries both
-    # attackers on one row, so the seven rules stay legible where fourteen
-    # separate rows would not.
+    # The full text width of the single-column ACM page. Each placement rule
+    # carries every attacker on one row, offset vertically.
     # Equal widths and one shared x-range. The figure exists to put the two
     # axes on the same scale, and two panels at different scales would invite
     # exactly the comparison error it is meant to prevent.
-    fig, axes = plt.subplots(1, 2, figsize=(3.45, 1.62), sharex=True,
+    fig, axes = plt.subplots(1, 2, figsize=(5.5, 3.9), sharex=True,
                              gridspec_kw={"width_ratios": [1, 1]})
     ax = axes[0]
     ax.axvspan(-0.01, 0.01, color="0.88", zorder=0)
@@ -230,30 +254,35 @@ def main() -> int:
              "MixVPR": ("#b03030", "s"),
              "Patch-NetVLAD": ("#c07000", "D"),
              "ViT-B/16": ("#6a4ca0", "v"),
-             "CLIP ViT-L/14": ("#1b7f5a", "^")}
+             "CLIP ViT-L/14": ("#1b7f5a", "^"),
+             "EigenPlaces": ("#111111", "P"),
+             "DINOv2-SALAD": ("#d0508a", "X"),
+             "DINOv2 ViT-B/14": ("#4aa3a3", "<")}
     for y, rule in enumerate(names):
         entries = by_rule.get(rule, [])
         if not entries:
             continue
-        span = 0.10 * (len(entries) - 1) if len(entries) > 1 else 0.0
+        span = 0.105 * (len(entries) - 1) if len(entries) > 1 else 0.0
         offs = np.linspace(-span / 2, span / 2, len(entries)) if span else [0.0]
         for (attacker, d, lo, hi), off in zip(entries, offs):
             colour, marker = STYLE.get(attacker, ("#555555", "D"))
             ax.plot([lo, hi], [y + off, y + off], color=colour, lw=0.9, zorder=2)
             ax.plot([d], [y + off], marker, ms=2.6, color=colour, zorder=3)
     ax.set_yticks(np.arange(len(names)))
-    ax.set_yticklabels(names, fontsize=5.2)
+    ax.set_yticklabels(names, fontsize=7)
     ax.set_ylim(len(names) - 0.5, -0.5)
-    ax.set_xlabel(r"$\Delta$ Top-1 vs uniform", fontsize=6.4)
-    ax.set_title("Allocation", fontsize=7)
-    ax.tick_params(axis="x", labelsize=5.8)
+    ax.set_xlabel(r"$\Delta$ Top-1 vs uniform", fontsize=7.5)
+    ax.set_title("Allocation", fontsize=8)
+    ax.tick_params(axis="x", labelsize=7)
     # Wide enough for the strongest contrast on either panel. The prescribed
     # rules collapsing into the shaded margin at this scale is the finding,
     # not a legibility problem.
     ax.set_xlim(-0.235, 0.035)
     ax.set_xticks([-0.20, -0.10, 0.0])
-    # No legend: it collides with the widest interval whichever corner it goes
-    # in, and the caption can carry two words.
+    handles = [plt.Line2D([], [], color=c, marker=m, ms=4, lw=0.9, label=n)
+               for n, (c, m) in STYLE.items()]
+    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=6.8,
+               frameon=False, bbox_to_anchor=(0.5, -0.09))
 
     ax = axes[1]
     ax.axvspan(-0.01, 0.01, color="0.88", zorder=0)
@@ -262,17 +291,19 @@ def main() -> int:
              "Patch-NetVLAD, 3": "Patch-NetVLAD",
              "MixVPR, 4 surrogates": "MixVPR",
              "ViT-B/16, 3 (no shared trunk)": "ViT-B/16$^{*}$",
-             "CLIP ViT-L/14, 3": "CLIP ViT-L/14$^{*}$"}
+             "CLIP ViT-L/14, 3": "CLIP ViT-L/14$^{*}$",
+             "DINOv2-SALAD": "DINOv2-SALAD$^{*}$",
+             "DINOv2 ViT-B/14": "DINOv2 ViT-B/14$^{*}$"}
     ys = np.arange(len(direction))
     for y, (label, d, lo, hi) in zip(ys, direction):
         ax.plot([lo, hi], [y, y], color="#2a6099", lw=1.0, zorder=2)
         ax.plot([d], [y], "o", ms=3.0, color="#2a6099", zorder=3)
     ax.set_yticks(ys)
-    ax.set_yticklabels([short.get(r[0], r[0]) for r in direction], fontsize=5.6)
+    ax.set_yticklabels([short.get(r[0], r[0]) for r in direction], fontsize=7)
     ax.set_ylim(len(direction) - 0.5, -0.5)
-    ax.set_xlabel(r"$\Delta$ Top-1 vs isotropic", fontsize=6.4)
-    ax.set_title("Direction", fontsize=7)
-    ax.tick_params(axis="x", labelsize=5.8)
+    ax.set_xlabel(r"$\Delta$ Top-1 vs isotropic", fontsize=7.5)
+    ax.set_title("Direction", fontsize=8)
+    ax.tick_params(axis="x", labelsize=7)
     # sharex already fixes the range; setting it again here would silently
     # move the left panel too.
     ax.set_xticks([-0.20, -0.10, 0.0])
@@ -285,7 +316,7 @@ def main() -> int:
     fig.tight_layout(pad=0.35, w_pad=0.9)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    # 600 dpi: this is a 3.45in panel carrying 5.2pt tick labels, and the
+    # 600 dpi: this is a 5.5in panel carrying 6.8pt labels, and the
     # submission is raster-only, so the density has to carry the smallest
     # glyph rather than the figure's nominal size.
     fig.savefig(out, bbox_inches="tight", dpi=600)
