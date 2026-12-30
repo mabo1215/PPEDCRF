@@ -47,6 +47,10 @@ Previous decisions. We disclose two.
 
 The manuscript has 23 pages and the supplement 7, 30 in total.
 
+The manuscript and the supplement are anonymised for review. This letter, the
+supporting document and the code archive identify the authors and are for the
+editors only. Please do not pass them to reviewers.
+
 The supporting document answers both decisions, reproduces the TOMM reviews and
 the TIFS comments, and includes the version that TOMM reviewed.
 
@@ -54,7 +58,7 @@ Preprints. The TOMM version is posted as arXiv:2604.17163, and the paper that
 first proposed the mechanism as arXiv:2603.01593. The present manuscript has not
 been published and is not under consideration elsewhere.
 
-Code is available as an executable capsule
+For the editors: code is available as an executable capsule
 (https://codeocean.com/capsule/9035965/tree), and per-query results are deposited
 at https://doi.org/10.21227/jnr0-jm15.
 

@@ -4,18 +4,24 @@ Everything is written under submit/tops/, so the package sent to the previous
 venue stays as it was. The script refuses to package a manuscript and
 supplement that exceed 30 pages together. It writes:
 
-  01_manuscript.pdf, 02_supplementary.pdf
+  01_manuscript.pdf, 02_supplementary.pdf (anonymous)
       the built PDFs from paper/, copied unchanged
-  03_prior_decisions.pdf
+  editor_only/03_prior_decisions.pdf
       the answer to the IEEE TIFS decision and the ACM TOMM reviews, with the
       version ACM TOMM reviewed appended (paper/response.pdf)
-  main/, supplementary/, 04_code/
+  main/, supplementary/, editor_only/04_code/
       one folder per upload, each with a .zip of the same name beside it
   figs/
       every image the manuscript and the supplement include, flat, with
       figs.zip beside it for the system's figure slot
-  cover_letter.txt
+  editor_only/cover_letter.txt
       docs/cover_letter.txt, for pasting into the submission form
+
+Review is anonymous. Everything outside editor_only/ goes to reviewers: the
+LaTeX folders leave out authors.tex and all comments, and the build fails if a
+name, an affiliation or a link that leads to the authors remains in them. The
+code keeps the public name of the mechanism and the addresses of the machines it
+ran on, so it is for the editors only.
 
 Membership of each LaTeX folder is read from the document itself -- every
 \\input, \\includegraphics and \\bibliography it reaches outside comments --
@@ -47,12 +53,13 @@ REPO = Path(__file__).resolve().parents[2]
 PAPER = REPO / "paper"
 BUILD = PAPER / "build"
 SUBMIT = REPO / "submit" / "tops"
+EDITOR = SUBMIT / "editor_only"
 CODE_README = REPO / "submit" / "07_code_README.md"
 PAGE_LIMIT = 30
 
 PDFS = [("main.pdf", "01_manuscript.pdf"),
         ("supplementary.pdf", "02_supplementary.pdf"),
-        ("response.pdf", "03_prior_decisions.pdf")]
+        ("response.pdf", "editor_only/03_prior_decisions.pdf")]
 
 # Code directories shipped whole (tracked files only), and single files.
 CODE_DIRS = ["src/scripts", "src/eval", "src/models", "src/privacy",
@@ -78,6 +85,43 @@ SECRET = re.compile(
     r"|ghp_[A-Za-z0-9]{20,}|sshpass\s+-p\s*(?![\"']?\$)\S+"
     r"|password\s*[:=]\s*['\"][^'\"$]+['\"])",
     re.I)
+
+
+# Files that name the authors and never enter a folder for reviewers.
+IDENTIFYING_FILES = {Path("authors.tex")}
+# What must not appear in anything a reviewer can open: names, affiliations,
+# and the deposits, preprints, manuscript numbers and mechanism name that lead
+# to them.
+IDENTITY = re.compile(
+    r"\bbo\s*~?\s*ma\b|mabo\d|weiqi|jinsong|auckland|guilin|resideo|rcn4743"
+    r"|\baut\.ac|codeocean|code ocean|jnr0|dataport|2604\.17163|2603\.01593"
+    r"|ppedcrf|TOMM|T-?IFS|29083", re.I)
+
+
+def drop_comments(text: str) -> str:
+    """Remove comments without changing what LaTeX typesets.
+
+    A line that is only a comment disappears; after text the bare % stays,
+    because it suppresses the line's trailing space.
+    """
+    kept = [line for line in text.splitlines()
+            if not line.lstrip().startswith("%") or line.strip() == "%"]
+    return "\n".join(LINE_COMMENT.sub("%", line) for line in kept) + "\n"
+
+
+def check_anonymous(folder: Path) -> None:
+    hits = []
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+        if IDENTITY.search(path.name):
+            hits.append(str(path))
+        if path.suffix not in {".tex", ".aux", ".bib", ".txt"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        hits += [f"{path.relative_to(SUBMIT)}:{n}: {line.strip()[:80]}"
+                 for n, line in enumerate(text.splitlines(), 1)
+                 if IDENTITY.search(line)]
+    if hits:
+        raise SystemExit("identifying text for reviewers:\n  " + "\n  ".join(hits))
 
 
 def strip_comments(text: str) -> str:
@@ -168,11 +212,16 @@ def fresh_dir(path: Path) -> Path:
 
 def latex_folder(name: str, doc: str, extra: Iterable[str] = ()) -> Path:
     folder = fresh_dir(SUBMIT / name)
-    files = tex_closure(PAPER / f"{doc}.tex")
+    files = tex_closure(PAPER / f"{doc}.tex") - IDENTIFYING_FILES
     for rel in sorted(files):
         dest = folder / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(PAPER / rel, dest)
+        if rel.suffix == ".tex":
+            dest.write_text(drop_comments(
+                (PAPER / rel).read_text(encoding="utf-8")),
+                encoding="utf-8", newline="\n")
+        else:
+            shutil.copy2(PAPER / rel, dest)
     # xr reads another document's numbers out of its .aux, which is a build
     # product, so it is taken from build/ and placed where xr looks for it.
     for other in list(externals(PAPER / f"{doc}.tex")) + list(extra):
@@ -180,6 +229,7 @@ def latex_folder(name: str, doc: str, extra: Iterable[str] = ()) -> Path:
         if not aux.is_file():
             raise SystemExit(f"{aux} is missing: run paper/build.bat first")
         shutil.copy2(aux, folder / aux.name)
+    check_anonymous(folder)
     return folder
 
 
@@ -205,7 +255,7 @@ def figs_folder() -> Path:
 
 
 def code_folder() -> Path:
-    folder = fresh_dir(SUBMIT / "04_code")
+    folder = fresh_dir(EDITOR / "04_code")
     files = tracked(CODE_DIRS) + [f for f in CODE_FILES if (REPO / f).is_file()]
     hits = []
     for rel in files:
@@ -246,11 +296,14 @@ def main() -> int:
     if sum(pages.values()) > PAGE_LIMIT:
         raise SystemExit(f"{pages} exceeds {PAGE_LIMIT} pages in total")
     print(f"pages: {pages}, {sum(pages.values())} of {PAGE_LIMIT}")
-    SUBMIT.mkdir(parents=True, exist_ok=True)
+    # The whole folder is this script's own output, and a leftover from an
+    # earlier build could carry names, so it starts empty.
+    fresh_dir(SUBMIT)
+    EDITOR.mkdir()
 
     for built, name in PDFS:
         shutil.copy2(PAPER / built, SUBMIT / name)
-    shutil.copy2(REPO / "docs" / "cover_letter.txt", SUBMIT / "cover_letter.txt")
+    shutil.copy2(REPO / "docs" / "cover_letter.txt", EDITOR / "cover_letter.txt")
 
     folders = [latex_folder("main", "main"),
                latex_folder("supplementary", "supplementary")]
@@ -259,12 +312,12 @@ def main() -> int:
     print(f"package at {SUBMIT}")
     for _, name in PDFS:
         print(f"  {name:36s} {(SUBMIT / name).stat().st_size:>10,d} bytes")
-    print(f"  {'cover_letter.txt':36s} "
-          f"{(SUBMIT / 'cover_letter.txt').stat().st_size:>10,d} bytes")
+    print(f"  {'editor_only/cover_letter.txt':36s} "
+          f"{(EDITOR / 'cover_letter.txt').stat().st_size:>10,d} bytes")
     for folder in folders:
         archive = make_zip(folder)
         count = sum(1 for p in folder.rglob("*") if p.is_file())
-        print(f"  {archive.name:36s} {archive.stat().st_size:>10,d} bytes, "
+        print(f"  {archive.relative_to(SUBMIT).as_posix():36s} {archive.stat().st_size:>10,d} bytes, "
               f"{count} files (folder {folder.name}/ beside it)")
     return 0
 
