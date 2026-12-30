@@ -1,17 +1,15 @@
-"""Assemble the TIFS upload in submit/ from the built paper and the code.
+"""Assemble the ACM TOPS upload in submit/tops/ from the paper and the code.
 
-The first package was put together by hand and nothing recorded how, so when
-the editorial office returned the submission there was no way to rebuild it
-except by reading commit messages. This script is that record. It writes:
+Everything is written under submit/tops/, so the package sent to the previous
+venue stays as it was. The script refuses to package a manuscript and
+supplement that exceed 30 pages together. It writes:
 
-  01_manuscript.pdf, 02_supplementary.pdf, 03_titlepage.pdf
+  01_manuscript.pdf, 02_supplementary.pdf
       the built PDFs from paper/, copied unchanged
-  05_prior_review_disclosure.pdf
-      the response to the earlier ACM TOMM reviews with the original paper
-      appended (paper/response.pdf). This PDF is the upload the office asked
-      for, as a Supporting Document; the folder and zip of the same name add
-      its LaTeX source for completeness only
-  main/, supplementary/, 05_prior_review_disclosure/, 07_code/
+  03_prior_decisions.pdf
+      the answer to the IEEE TIFS decision and the ACM TOMM reviews, with the
+      version ACM TOMM reviewed appended (paper/response.pdf)
+  main/, supplementary/, 04_code/
       one folder per upload, each with a .zip of the same name beside it
   figs/
       every image the manuscript and the supplement include, flat, with
@@ -25,7 +23,7 @@ rather than listed by hand, so a table added to the manuscript is carried
 without anyone remembering to add it. Each folder that reads another
 document's numbers through xr also carries that document's .aux: without
 main.aux the supplement compiles with "??" for its section references and
-restarts its table numbering at I.
+restarts its table numbering at 1.
 
 The code folder is the git-tracked code only: no exports, no outputs, no
 caches, no weights, no manuscript text. It is screened for credentials before
@@ -48,12 +46,13 @@ from typing import Iterable, List, Set
 REPO = Path(__file__).resolve().parents[2]
 PAPER = REPO / "paper"
 BUILD = PAPER / "build"
-SUBMIT = REPO / "submit"
+SUBMIT = REPO / "submit" / "tops"
+CODE_README = REPO / "submit" / "07_code_README.md"
+PAGE_LIMIT = 30
 
 PDFS = [("main.pdf", "01_manuscript.pdf"),
         ("supplementary.pdf", "02_supplementary.pdf"),
-        ("titlepage.pdf", "03_titlepage.pdf"),
-        ("response.pdf", "05_prior_review_disclosure.pdf")]
+        ("response.pdf", "03_prior_decisions.pdf")]
 
 # Code directories shipped whole (tracked files only), and single files.
 CODE_DIRS = ["src/scripts", "src/eval", "src/models", "src/privacy",
@@ -131,6 +130,15 @@ def check_fresh(pdf: Path, source: Path) -> None:
                          "run paper/build.bat first")
 
 
+def page_count(name: str) -> int:
+    """Pages of the last build, from its LaTeX log."""
+    log = (BUILD / f"{name}.log").read_text(encoding="utf-8", errors="replace")
+    hits = re.findall(r"Output written on .*?\((\d+)\s+pages?", log, re.S)
+    if not hits:
+        raise SystemExit(f"no page count in {name}.log: run paper/build.bat")
+    return int(hits[-1])
+
+
 def tracked(paths: Iterable[str]) -> List[str]:
     out = subprocess.run(["git", "-C", str(REPO), "ls-files", "--", *paths],
                          capture_output=True, text=True, check=True).stdout
@@ -181,9 +189,8 @@ IMAGE = {".png", ".jpg", ".jpeg", ".pdf", ".eps"}
 def figs_folder() -> Path:
     """The images the two reviewed documents include, and nothing else.
 
-    The first submission's figs.zip carried four images, three of which the
-    documents had stopped using; reading the closure keeps this to what is
-    actually printed. Commented-out figures are not included.
+    Reading the closure keeps this to what is actually printed; commented-out
+    figures are not included.
     """
     folder = fresh_dir(SUBMIT / "figs")
     images = sorted({rel for doc in ("main", "supplementary")
@@ -198,7 +205,7 @@ def figs_folder() -> Path:
 
 
 def code_folder() -> Path:
-    folder = fresh_dir(SUBMIT / "07_code")
+    folder = fresh_dir(SUBMIT / "04_code")
     files = tracked(CODE_DIRS) + [f for f in CODE_FILES if (REPO / f).is_file()]
     hits = []
     for rel in files:
@@ -215,7 +222,7 @@ def code_folder() -> Path:
     if hits:
         raise SystemExit("possible credentials in the code upload:\n  "
                          + "\n  ".join(hits))
-    shutil.copy2(SUBMIT / "07_code_README.md", folder / "README.md")
+    shutil.copy2(CODE_README, folder / "README.md")
     exports = folder / "src" / "exports"
     exports.mkdir(parents=True, exist_ok=True)
     (exports / "README.md").write_text(
@@ -235,7 +242,11 @@ def main() -> int:
 
     for built, _ in PDFS:
         check_fresh(PAPER / built, PAPER / built.replace(".pdf", ".tex"))
-    SUBMIT.mkdir(exist_ok=True)
+    pages = {doc: page_count(doc) for doc in ("main", "supplementary")}
+    if sum(pages.values()) > PAGE_LIMIT:
+        raise SystemExit(f"{pages} exceeds {PAGE_LIMIT} pages in total")
+    print(f"pages: {pages}, {sum(pages.values())} of {PAGE_LIMIT}")
+    SUBMIT.mkdir(parents=True, exist_ok=True)
 
     for built, name in PDFS:
         shutil.copy2(PAPER / built, SUBMIT / name)
@@ -243,12 +254,9 @@ def main() -> int:
 
     folders = [latex_folder("main", "main"),
                latex_folder("supplementary", "supplementary")]
-    disclosure = latex_folder("05_prior_review_disclosure", "response")
-    shutil.copy2(PAPER / "response.pdf",
-                 disclosure / "05_prior_review_disclosure.pdf")
-    folders += [disclosure, code_folder(), figs_folder()]
+    folders += [code_folder(), figs_folder()]
 
-    print(f"submit/ at {SUBMIT}")
+    print(f"package at {SUBMIT}")
     for _, name in PDFS:
         print(f"  {name:36s} {(SUBMIT / name).stat().st_size:>10,d} bytes")
     print(f"  {'cover_letter.txt':36s} "

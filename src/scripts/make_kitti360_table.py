@@ -257,7 +257,7 @@ def main() -> int:
     # overfull box the supplement carried; 1.5pt brings it to 251.9pt. The
     # widest first-column cell is the clustered-interval label.
     r"\setlength{\tabcolsep}{1.5pt}",
-        r"\begin{tabular}{lcccc}", r"\hline",
+        r"\resizebox{\columnwidth}{!}{%", r"\begin{tabular}{lcccc}", r"\hline",
         r"Condition & Top-1 & $\Delta$ & 95\% CI & $p$ \\",
         r"\hline",
         r"\multicolumn{5}{l}{\textit{Reference levels}} \\",
@@ -272,7 +272,7 @@ def main() -> int:
         rf"$[{dlo:+.3f},{dhi:+.3f}]$ & {fmt_p(dp)} \\",
         rf"\quad clustered on {n_places} places & & & "
         rf"$[{dcl[0]:+.3f},{dcl[1]:+.3f}]$ & \\" if dcl else "",
-        r"\hline", r"\end{tabular}", r"\end{table}", ""]
+        r"\hline", r"\end{tabular}%", r"}", r"\end{table}", ""]
     Path(args.output).write_text("\n".join(x for x in out if x != ""), encoding="utf-8")
 
     (ex / "kitti360_summary.json").write_text(json.dumps(

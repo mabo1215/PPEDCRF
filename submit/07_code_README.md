@@ -18,6 +18,10 @@ pip install -r src/requirements-verify.txt   # numpy + scipy; no torch, no GPU
 python src/scripts/audit_claim_consistency.py
 ```
 
+The three attackers added last (EigenPlaces, DINOv2-SALAD, DINOv2 ViT-B/14) are
+not in this registry. `src/scripts/analyze_r18_panel.py` recomputes their results
+from the `r18_panel` exports.
+
 Use Python 3.11 or later with scipy 1.17 or later, as the requirements file
 pins: scipy 1.13 computes one registered Wilcoxon p-value differently (one the
 manuscript does not print) and reports it as a mismatch.
@@ -64,16 +68,15 @@ they are not registered at all.
 PPEDCRF_PAPER=./paper python3 src/scripts/audit_claim_consistency.py
 ```
 
-That reports `750 claims: 750 verified, 0 mismatched, 15 no longer present`,
-and exits 1 — because the exit code also trips on those 15 locator misses,
-which are numbers the paper stopped printing when it was compressed to the page
-limit. Their rows are unaffected, which is why they keep verifying; what is gone
-is the sentence that quoted them. **None of the 15 is a disagreement between a
+That reports `750 claims: 750 verified, 0 mismatched, 39 no longer present`,
+and exits 1 — because the exit code also trips on those 39 locator misses:
+numbers the paper stopped printing, or moved to the extended evidence report,
+when it was compressed to the page limit. Their rows are unaffected, which is why they keep verifying; what is gone
+is the sentence that quoted them. **None of the 39 is a disagreement between a
 printed number and its rows** — that count is `0 mismatched`, and it is the one
 to read. Supplying the manuscript turns on the locator half of each check but
 registers no further claims: the generated tables the remaining 156 of the
-paper's 906 are parsed from now sit in the extended evidence report, which the
-six-page supplement left them for. That report is deposited at IEEE DataPort as
+paper's 906 are parsed from now sit in the extended evidence report, which the shorter supplement left them for. That report is deposited at IEEE DataPort as
 a PDF, and its source is not part of this submission. Run with `--verbose` to
 see every claim individually.
 

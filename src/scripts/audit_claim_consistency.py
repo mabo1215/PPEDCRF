@@ -2951,7 +2951,10 @@ def _with_inputs(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
     parts = [text]
     for target in _INPUT.findall(text):
-        child = (path.parent / target)
+        # backup/ documents are built from the paper root, so their inputs are
+        # relative to it and not to the file itself.
+        base = path.parent if path.parent.name != "backup" else PAPER
+        child = base / target
         if child.suffix != ".tex":
             child = child.with_suffix(".tex")
         if child.is_file():
@@ -2975,6 +2978,11 @@ def main() -> int:
     sources = {p: _with_inputs(p)
                for p in {c.source for c in CLAIMS}
                if p.is_file()}
+    # The seven-page supplement states some results in prose and leaves the
+    # table to the extended evidence report, so a number registered to the
+    # supplement may be printed in either.
+    if SUPP in sources and EXT.is_file():
+        sources[SUPP] += "\n" + _with_inputs(EXT)
 
     rows, mismatch, nodata, missing_text = [], 0, 0, 0
     for c in CLAIMS:

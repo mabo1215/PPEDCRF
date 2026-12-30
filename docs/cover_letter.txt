@@ -45,6 +45,8 @@ Previous decisions. We disclose two.
    were run, rewritten the introduction and conclusion, defined the threat model
    in full, and added a discussion with an evaluation checklist and limitations.
 
+The manuscript has 23 pages and the supplement 7, 30 in total.
+
 The supporting document answers both decisions, reproduces the TOMM reviews and
 the TIFS comments, and includes the version that TOMM reviewed.
 
