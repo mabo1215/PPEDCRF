@@ -9,6 +9,7 @@ import importlib
 import importlib.util
 import os
 import sys
+import types
 
 import torch
 import torch.nn as nn
@@ -386,6 +387,24 @@ class PatchNetVLADEmbedder(nn.Module):
         return global_vlad
 
 
+def _salad_backbone_forward(self, x: torch.Tensor):
+    """The released DINOv2-SALAD backbone forward, without its gradient cut.
+
+    The release runs all but the last blocks under no_grad because only those
+    were fine-tuned. That is a training detail, but it also stops any gradient
+    from reaching the input, which the white-box and gradient-guided conditions
+    need. The values returned are the release's own.
+    """
+    b, _, h, w = x.shape
+    x = self.model.prepare_tokens_with_masks(x)
+    for blk in self.model.blocks:
+        x = blk(x)
+    if self.norm_layer:
+        x = self.model.norm(x)
+    f = x[:, 1:].reshape((b, h // 14, w // 14, self.num_channels)).permute(0, 3, 1, 2)
+    return (f, x[:, 0]) if self.return_token else f
+
+
 class HubVPREmbedder(nn.Module):
     """Place-recognition models that their authors release through torch.hub.
 
@@ -418,6 +437,10 @@ class HubVPREmbedder(nn.Module):
                 del sys.modules[k]
             sys.modules.update(saved)
             sys.path[:] = saved_path
+        if name == "dinov2salad":
+            backbone = self.model.backbone
+            self.released_backbone_forward = backbone.forward
+            backbone.forward = types.MethodType(_salad_backbone_forward, backbone)
         self.model.eval()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
