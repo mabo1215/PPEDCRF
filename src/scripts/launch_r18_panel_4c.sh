@@ -35,6 +35,11 @@ for sd in 1234 1235 1236; do
   done
 done
 
+# The two margin rules the published MixVPR column never had.
+for sd in 1234 1235 1236; do
+  echo "margin_mixvpr_s$sd src/scripts/run_placement_rule_study.py --checkpoint $CKPT --manifest $MANIFEST --root $ROOT --backbones mixvpr --placements uniform margin_oracle anti_margin_oracle --seeds $sd --gallery_batch 32 --output_dir $OUT/margin_mixvpr_s$sd" >> "$JOBS"
+done
+
 # JOB_FILTER (extended regex on the job name) restricts a relaunch.
 if [ -n "${JOB_FILTER:-}" ]; then
   grep -E "^(${JOB_FILTER}) " "$JOBS" > "$JOBS.sel"; mv "$JOBS.sel" "$JOBS"

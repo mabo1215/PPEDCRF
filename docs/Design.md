@@ -881,3 +881,10 @@ attacker, setting or seed is added or dropped after seeing results.
 
 **Gate.** Before reading any R18 row, the host must reproduce the published
 ResNet18 direction rows (isotropic and three-surrogate) on 20 queries.
+
+**Addendum, 2026-12-30, before this part ran.** The margin-gradient rule and
+its inverse were never run against MixVPR, so the published table has two empty
+cells. The same three placement seeds fill them, with `uniform` rerun in the
+same process as the paired reference. The rerun `uniform` arm is also a second
+check on the host: it must match the published 0.7800 to within 0.005 Top-1.
+The nine-rule Holm family for MixVPR then replaces the seven-rule one.
