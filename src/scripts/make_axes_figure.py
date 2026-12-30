@@ -277,7 +277,7 @@ def main() -> int:
     # Wide enough for the strongest contrast on either panel. The prescribed
     # rules collapsing into the shaded margin at this scale is the finding,
     # not a legibility problem.
-    ax.set_xlim(-0.235, 0.035)
+    ax.set_xlim(-0.24, 0.058)
     ax.set_xticks([-0.20, -0.10, 0.0])
     handles = [plt.Line2D([], [], color=c, marker=m, ms=4, lw=0.9, label=n)
                for n, (c, m) in STYLE.items()]
