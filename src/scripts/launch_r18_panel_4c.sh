@@ -35,6 +35,11 @@ for sd in 1234 1235 1236; do
   done
 done
 
+# JOB_FILTER (extended regex on the job name) restricts a relaunch.
+if [ -n "${JOB_FILTER:-}" ]; then
+  grep -E "^(${JOB_FILTER}) " "$JOBS" > "$JOBS.sel"; mv "$JOBS.sel" "$JOBS"
+fi
+
 worker() {  # gpu slot
   while read -r name cmd; do
     mkdir "$LOCKS/$name" 2>/dev/null || continue

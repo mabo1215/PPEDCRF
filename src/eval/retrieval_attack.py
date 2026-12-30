@@ -408,9 +408,9 @@ def _salad_backbone_forward(self, x: torch.Tensor):
 class HubVPREmbedder(nn.Module):
     """Place-recognition models that their authors release through torch.hub.
 
-    The SALAD repository has a top-level package called ``models``, which is
-    also the name of this repository's own package, so ours is set aside while
-    the hub entry point is imported and restored afterwards.
+    The SALAD repository has top-level packages called ``models`` and
+    ``utils``, which are also names this repository uses, so ours are set aside
+    while the hub entry point is imported and restored afterwards.
     """
 
     SPECS = {
@@ -423,17 +423,18 @@ class HubVPREmbedder(nn.Module):
         super().__init__()
         repo, entry, kwargs, self.out_dim = self.SPECS[name]
 
-        def is_models(key: str) -> bool:
-            return key == "models" or key.startswith("models.")
+        def clashes(key: str) -> bool:
+            return key.split(".")[0] in ("models", "utils")
 
-        saved = {k: sys.modules.pop(k) for k in list(sys.modules) if is_models(k)}
+        saved = {k: sys.modules.pop(k) for k in list(sys.modules) if clashes(k)}
         saved_path = list(sys.path)
         sys.path[:] = [p for p in sys.path
-                       if not (Path(p or ".") / "models").is_dir()]
+                       if not any((Path(p or ".") / n).is_dir()
+                                  for n in ("models", "utils"))]
         try:
             self.model = torch.hub.load(repo, entry, trust_repo=True, **kwargs)
         finally:
-            for k in [k for k in sys.modules if is_models(k)]:
+            for k in [k for k in sys.modules if clashes(k)]:
                 del sys.modules[k]
             sys.modules.update(saved)
             sys.path[:] = saved_path
